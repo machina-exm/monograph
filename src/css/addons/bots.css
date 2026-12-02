@@ -140,6 +140,11 @@ button[data-bb-anchor] { position: fixed !important; width: 180px !important; he
    narrow column the right-aligned bubble reaches the left edge and slid under
    the tag. 12 px + the tag's 32 px + 8 px. */
 [data-slot="thread"]:has(> #bb-pill) { --sticky-human-top: 52px; }
+/* The column starts under the tag too. The parked prompt is held at that line
+   while the rest of its turn stays where the column put it, so in a chat that
+   starts at the top of the thread (a first, short turn: nothing to scroll) the
+   prompt was pushed down onto the first line of the reply. */
+[data-slot="thread"]:has(> #bb-pill) [data-slot="aui_thread-content"] { padding-top: 52px !important; }
 #bb-pill { position: absolute; top: 12px; left: 16px; z-index: 35;
   display: flex; align-items: center; gap: 8px; padding: 4px 13px 4px 5px; border-radius: 9999px;
   background: var(--mg-raised); border: 1px solid var(--mg-hairline-strong);
