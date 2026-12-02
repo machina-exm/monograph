@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 
-import { HERMES_REPO, WORK, buildAppEnv, check, findElectron, finished, hotReload, results, shot, sleep, state, stubPlugin, type, waitForAppReady } from '../harness.mjs'
+import { HERMES_REPO, WORK, buildAppEnv, check, findElectron, finished, hotReload, pinWindow, playwrightModule, results, shot, sleep, state, stubPlugin, type, waitForAppReady } from '../harness.mjs'
 
 export const checks = [
   ['p1', 'Appearance: the page opens with real clicks'],
@@ -866,7 +866,7 @@ export async function run() {
 
     const resize = width =>
       state.app.evaluate(({ BrowserWindow }, width) => {
-        const win = BrowserWindow.getAllWindows()[0]
+        const win = globalThis.__mgRigWindow()
         const { height } = win.getBounds()
 
         win.setSize(width, height)
@@ -1304,7 +1304,7 @@ export async function run() {
     entry.evidence.quit = proc.exitCode !== null || proc.signalCode !== null ? 'exited' : 'still running'
 
     // The same launch as the harness's boot(): same sandbox, same env.
-    const { _electron } = await import(new URL(`file://${path.join(HERMES_REPO, 'node_modules/@playwright/test/index.mjs')}`).href)
+    const { _electron } = await playwrightModule()
     const env = buildAppEnv(state.sandbox, {
       HERMES_DESKTOP_PYTHON: state.python,
       HERMES_DISABLE_LAZY_INSTALLS: '1',
@@ -1319,6 +1319,7 @@ export async function run() {
 
     state.app = again
     state.page = win
+    await pinWindow(again, win)
     state.cdp = await win.context().newCDPSession(win)
     await state.cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true })
     await waitForAppReady({ app: again, page: win }, 120_000)

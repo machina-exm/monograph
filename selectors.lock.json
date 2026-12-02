@@ -1,12 +1,12 @@
 {
   "hermes": {
-    "commit": "2bd378ed1b",
-    "date": "2026-11-05"
+    "commit": "caafe5389a",
+    "date": "2026-11-19"
   },
   "sources": {
-    "css": 15,
-    "js": 1
+    "css": 21,
+    "js": 8
   },
-  "hooks": 158,
+  "hooks": 264,
   "missing": []
 }

@@ -27,6 +27,11 @@ const HOME_FETCH = 100
 // first page did not hold.
 const HOME_FETCH_ALL = 500
 const HOME_STALE_MS = 5_000
+// Sessions that are not conversations: routine runs, one-shot runs, workers.
+// Hermes' sidebar leaves the same sources out of its list
+// (SIDEBAR_EXCLUDED_SOURCES, use-session-list-actions.ts). A profile whose
+// routines run every few minutes otherwise fills home with their runs.
+const HOME_NOT_CHATS = new Set(['acp', 'cron', 'kanban', 'oneshot', 'subagent', 'tool'])
 
 // Starters: generic, nothing personal. Text goes in the box; nothing is sent.
 const HOME_QUICK = [
@@ -133,6 +138,7 @@ function homeRow(session) {
 
   return {
     at: Number(session.last_active || session.started_at || 0),
+    chat: !HOME_NOT_CHATS.has(String(session.source || '').trim().toLowerCase()),
     count: Number(session.message_count ?? 0),
     id: String(session.id),
     key: homeKey(session),
@@ -164,14 +170,28 @@ async function homeLoad(force = false) {
   homeSet({ error: null, status: homeData.rows.length && homeData.profile === profile ? 'ready' : 'loading' })
 
   homeInflight = (async () => {
-    const result = await sdk.host.listPersistedSessions(null, { limit: HOME_FETCH, profile })
-    const sessions = Array.isArray(result?.sessions) ? result.sessions : null
+    let result = await sdk.host.listPersistedSessions(null, { limit: HOME_FETCH, profile })
+    let sessions = Array.isArray(result?.sessions) ? result.sessions : null
 
     if (!sessions) {
       throw new Error('no sessions in the answer')
     }
 
-    const all = sessions.filter(session => session?.id && !session.hidden).map(homeRow)
+    let all = sessions.filter(session => session?.id && !session.hidden).map(homeRow)
+
+    // The page is the newest sessions of every kind. When routine runs took
+    // most of it, the conversations left are fewer than home shows although
+    // older ones exist: read the longest page the app allows, once.
+    if (Number(result.total) > sessions.length && all.filter(row => row.chat && row.count > 0).length < HOME_RECENT_MAX) {
+      const wide = await sdk.host.listPersistedSessions(null, { limit: HOME_FETCH_ALL, profile }).catch(() => null)
+
+      if (Array.isArray(wide?.sessions) && wide.sessions.length >= sessions.length) {
+        result = wide
+        sessions = wide.sessions
+        all = sessions.filter(session => session?.id && !session.hidden).map(homeRow)
+      }
+    }
+
     const known = new Map()
 
     for (const row of all) {
@@ -189,7 +209,7 @@ async function homeLoad(force = false) {
       error: null,
       known,
       profile,
-      rows: all.filter(row => row.count > 0).sort((a, b) => b.at - a.at),
+      rows: all.filter(row => row.chat && row.count > 0).sort((a, b) => b.at - a.at),
       status: 'ready',
       total
     })

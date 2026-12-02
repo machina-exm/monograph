@@ -8,8 +8,11 @@
 import { spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+
+import { resolveFromHermes } from './resolve.mjs'
 
 const need = name => {
   const value = process.env[name]
@@ -50,7 +53,19 @@ export const SKIN = process.env.MG_RIG_SKIN === '1'
 export const hermes = file => import(pathToFileURL(path.join(HERMES_REPO, file)).href)
 export const { test, expect, allowErrorBanners } = await hermes('apps/desktop/e2e/test.ts')
 export const { buildAppEnv, createSandbox, findElectron, waitForAppReady } = await hermes('apps/desktop/e2e/fixtures.ts')
-const { _electron } = await hermes('node_modules/@playwright/test/index.mjs')
+// A package of the checkout, wherever its install put it (rig/resolve.mjs).
+export const hermesModule = spec => {
+  const file = resolveFromHermes(HERMES_REPO, spec)
+
+  if (!file) {
+    throw new Error(`${spec} is not installed in ${HERMES_REPO}: the rig never installs anything there`)
+  }
+
+  return file
+}
+export const hermesRequire = spec => createRequire(import.meta.url)(hermesModule(spec))
+export const playwrightModule = () => import(pathToFileURL(hermesModule('@playwright/test/index.mjs')).href)
+const { _electron } = await playwrightModule()
 const { stopSandboxGatewayDaemons } = await hermes('apps/desktop/e2e/run-tmp-reaper.ts')
 export const { startMockServer } = await hermes('tests-js/scripts/mock-server.ts')
 const { writeEnvFile, writeMockProviderConfig } = await hermes('tests-js/scripts/mock-provider-config.ts')
@@ -380,6 +395,7 @@ export async function boot(suite = {}) {
 
   state.app = app
   state.page = page
+  await pinWindow(app, page)
 
   // The window never has the keyboard, so the page is told it does: focus
   // styles, focus events and the caret behave as in a window in front.
@@ -394,7 +410,7 @@ export async function boot(suite = {}) {
   if (Number.isInteger(slot) && slot >= 0) {
     await app
       .evaluate(({ BrowserWindow, screen }, slot) => {
-        const win = BrowserWindow.getAllWindows()[0]
+        const win = globalThis.__mgRigWindow()
         const area = screen.getPrimaryDisplay().workArea
         const { width, height } = win.getBounds()
         const columns = Math.max(1, Math.floor(area.width / (width + 16)))
@@ -623,7 +639,7 @@ export async function bootCheck(suite = {}) {
 
     entry.evidence.url = page.url().replace(HERMES_REPO, '<hermes>')
     entry.evidence.window = await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows()[0]
+      const win = globalThis.__mgRigWindow()
 
       return { ...win.getBounds(), fullscreen: win.isFullScreen(), maximized: win.isMaximized(), visible: win.isVisible() }
     })
@@ -708,6 +724,19 @@ export async function wrapUp() {
   expect(failed, 'checks that did not pass').toEqual([])
 }
 
+
+// The window under test, for code run in the app's main process:
+// globalThis.__mgRigWindow(). Hermes opens windows of its own (the HUD is a
+// second BrowserWindow) and getAllWindows() lists the newest first, so "the
+// first window" stopped being the one the page is in.
+export async function pinWindow(app, page) {
+  const handle = await app.browserWindow(page)
+  const id = await handle.evaluate(win => win.id)
+
+  await app.evaluate(({ BrowserWindow }, id) => {
+    globalThis.__mgRigWindow = () => BrowserWindow.fromId(id) ?? BrowserWindow.getAllWindows()[0]
+  }, id)
+}
 
 // ── Layout: overlaps ────────────────────────────────────────────────────────
 // Interactive elements a person can see and point at.
@@ -928,10 +957,15 @@ export function layoutProblems({ within = null } = {}) {
 // size; the page's own innerWidth follows from it and the zoom.
 export async function setWindow({ height, width, zoom } = {}) {
   const { app, page } = state
+  const want = { height, width, zoom }
 
-  await app.evaluate(
-    ({ BrowserWindow }, { height, width, zoom }) => {
-      const win = BrowserWindow.getAllWindows()[0]
+  // Asked for until it holds. Hermes writes its own window state back after
+  // some resizes, and a size or zoom that did not take once made every reading
+  // after it a reading of the previous layout (battery b13: "800@1.25" judged
+  // at 1890 px and zoom 1).
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await app.evaluate((_electron, { height, width, zoom }) => {
+      const win = globalThis.__mgRigWindow()
       const bounds = win.getBounds()
 
       if (width || height) {
@@ -941,11 +975,26 @@ export async function setWindow({ height, width, zoom } = {}) {
       if (zoom) {
         win.webContents.setZoomFactor(zoom)
       }
-    },
-    { height, width, zoom }
-  )
-  await page.waitForFunction(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))
-  await sleep(250)
+    }, want)
+    await page.waitForFunction(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))
+    await sleep(250)
+
+    const got = await app.evaluate(() => {
+      const win = globalThis.__mgRigWindow()
+
+      return { ...win.getContentBounds(), zoom: win.webContents.getZoomFactor() }
+    })
+    const inner = await page.evaluate(() => innerWidth)
+    const held =
+      (!width || got.width === width) &&
+      (!height || got.height === height) &&
+      (!zoom || Math.abs(got.zoom - zoom) < 0.001) &&
+      Math.abs(inner * got.zoom - got.width) <= 2
+
+    if (held) {
+      break
+    }
+  }
 
   return page.evaluate(() => ({ inner: `${innerWidth}x${innerHeight}`, zoom: +(outerWidth / innerWidth).toFixed(3) }))
 }

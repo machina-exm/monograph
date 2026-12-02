@@ -4,13 +4,12 @@
 // reduced motion. See the brief in docs/workstreams.md (MOTION) and
 // src/css/05-motion.css / 55-motion.css for what is expected.
 import fs from 'node:fs'
-import { createRequire } from 'node:module'
 import path from 'node:path'
 
-import { EVIDENCE, HERMES_REPO, RUNNING, check, hasModule, hotReload, results, shot, sleep, state, stubPlugin, turnDone, type } from '../harness.mjs'
+import { EVIDENCE, RUNNING, check, hasModule, hermesRequire, hotReload, results, shot, sleep, state, stubPlugin, turnDone, type } from '../harness.mjs'
 import { startModel } from './stress.mjs'
 
-const { PNG } = createRequire(path.join(HERMES_REPO, 'package.json'))('pngjs')
+const { PNG } = hermesRequire('pngjs')
 
 // The stress suite's model: tool calls, held turns and work on demand for the
 // film (m9 to m11). Checks m1 to m8 send no prompt.

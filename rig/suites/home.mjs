@@ -61,19 +61,28 @@ const SEEDED = Array.from({ length: 500 }, (_, i) => ({
   title: NAMED[i]?.[0] ?? `Seeded session ${String(i).padStart(3, '0')}`
 }))
 
+// started_at is set straight in state.db: SessionDB has no method for it, and
+// its private _execute_write is refused since Hermes closed the class to the
+// methods its plugin guide lists.
 const SEED = `
-import json, sys, time
+import json, os, sqlite3, sys, time
 from hermes_state import SessionDB
 spec = json.load(open(sys.argv[1]))
 db = SessionDB()
 now = time.time()
+started = []
 for s in spec:
     t = now - s['ago']
     db.create_session(s['id'], 'desktop', model=s.get('model'), profile_name='default')
     db.append_message(s['id'], 'user', s['prompt'], timestamp=t - 1)
     db.append_message(s['id'], 'assistant', 'A seeded reply.', timestamp=t)
     db.set_session_title(s['id'], s['title'])
-    db._execute_write(lambda c, s=s, t=t: c.execute('UPDATE sessions SET started_at=? WHERE id=?', (t - 5, s['id'])))
+    started.append((t - 5, s['id']))
+getattr(db, 'close', lambda: None)()
+con = sqlite3.connect(os.path.join(os.environ['HERMES_HOME'], 'state.db'), timeout=30)
+con.executemany('UPDATE sessions SET started_at=? WHERE id=?', started)
+con.commit()
+con.close()
 print('seeded', len(spec))
 `
 
@@ -281,7 +290,7 @@ async function setWidth(width) {
   const { app, page } = state
 
   await app.evaluate(({ BrowserWindow }, width) => {
-    const win = BrowserWindow.getAllWindows()[0]
+    const win = globalThis.__mgRigWindow()
     const { height } = win.getBounds()
 
     win.setSize(width, height)
@@ -317,11 +326,15 @@ export async function run() {
 // hot-reloads Monograph with the main chat's home kept to the draft route
 // (as before); this check must then fail.
 const EMPTY_SEED = `
-import sys, time
+import os, sqlite3, sys, time
 from hermes_state import SessionDB
 db = SessionDB()
 db.create_session(sys.argv[1], 'desktop', model=None, profile_name='default')
-db._execute_write(lambda c: c.execute('UPDATE sessions SET started_at=? WHERE id=?', (time.time() - 30, sys.argv[1])))
+getattr(db, 'close', lambda: None)()
+con = sqlite3.connect(os.path.join(os.environ['HERMES_HOME'], 'state.db'), timeout=30)
+con.execute('UPDATE sessions SET started_at=? WHERE id=?', (time.time() - 30, sys.argv[1]))
+con.commit()
+con.close()
 print('empty session', sys.argv[1])
 `
 

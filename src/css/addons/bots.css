@@ -117,16 +117,42 @@ button[data-bb-anchor] { position: fixed !important; width: 180px !important; he
 [data-bb-collapsed] > #mf-footer { display: none !important; }
 [data-bb-rail] { visibility: hidden !important; }
 [data-bb-narrow] { min-width: 180px !important; }
-[data-slot="bot_chat_empty"] { display: none !important; }
+/* An empty bot chat: Hermes' own empty state (the bot's face, its name, a
+   line), in the look's type. It was hidden outright, which left a new bot
+   chat a blank page: home does not show in bot chats. */
+[data-slot="bot_chat_empty"] { color: var(--mg-text-3) !important; font-size: var(--mg-fs-ui); }
+/* Its name is Hermes' display wordmark (a serif set to fill the column); here
+   it is the look's heading: the sans, one size up, the first text step. The
+   face above it stays (bot faces may carry colour). */
+[data-slot="bot_chat_empty"] .wordmark {
+  font: 600 18px/1.3 var(--mg-font, inherit) !important; letter-spacing: -0.01em !important;
+  width: auto !important; max-width: 100%; margin: 0 auto 4px !important;
+  color: var(--mg-text) !important; mix-blend-mode: normal !important;
+  text-transform: none !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+[data-slot="bot_chat_empty"] .wordmark * { font: inherit !important; letter-spacing: inherit !important; transform: none !important; }
 
-/* ── Bot chat: name tag over the thread ── */
-#bb-pill { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 35;
+/* ── Bot chat: name tag over the thread ──
+   In the thread's top left corner, not its centre: Hermes parks the prompt of
+   the turn on screen at the top of the column (the sticky bubble, right
+   aligned), and a centred tag sat on its text. */
+/* With the tag up, the turn's prompt parks under it instead of beside it: in a
+   narrow column the right-aligned bubble reaches the left edge and slid under
+   the tag. 12 px + the tag's 32 px + 8 px. */
+[data-slot="thread"]:has(> #bb-pill) { --sticky-human-top: 52px; }
+#bb-pill { position: absolute; top: 12px; left: 16px; z-index: 35;
   display: flex; align-items: center; gap: 8px; padding: 4px 13px 4px 5px; border-radius: 9999px;
   background: var(--mg-raised); border: 1px solid var(--mg-hairline-strong);
   font-size: var(--mg-fs-ui); font-weight: 500; color: var(--mg-text); pointer-events: none;
   transition: background-color var(--mg-dur-1) var(--mg-ease-out), border-color var(--mg-dur-1) var(--mg-ease-out); }
 #bb-pill:hover { background: var(--mg-raised-2); border-color: var(--mg-hairline-bold); }
 #bb-pill .bb-pill-ic { display: grid; place-items: center; width: 22px; height: 22px; }
+
+/* ── Bot panel (the companion plugin's right-hand inspector) ──
+   Its section labels are capitals with tracking; every other label in the
+   look is sentence case on the third text step. */
+.bp-root .bp-sec-h { text-transform: none; letter-spacing: 0; font-size: var(--mg-fs-meta); font-weight: 500; color: var(--mg-text-3); }
+.bp-root .bp-sec-h > span:first-child::first-letter { text-transform: uppercase; }
 
 /* ── Sessions ⇄ bots switch in the footer ── */
 #bb-mascot { width: 28px; height: 28px; border-radius: var(--mg-r-button) !important; display: grid; place-items: center; flex-shrink: 0;

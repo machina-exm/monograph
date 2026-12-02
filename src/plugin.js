@@ -2604,7 +2604,9 @@ function turnDecor() {
     const working = 'mgWorking' in line.dataset
     const worked = working || !row.dataset.mgWorked ? '' : `Worked for ${row.dataset.mgWorked}`
     const named = working ? '' : row.dataset.mgSteps ?? ''
-    const steps = named && worked ? `  ·  ${named}` : named
+    // With no time to lead the line (a turn whose prompt carries no stamp),
+    // the steps are all it says and start it: "Reasoning", not "reasoning".
+    const steps = named && worked ? `  ·  ${named}` : named.replace(/^[a-z]/, letter => letter.toUpperCase())
 
     setText(line.children[0], worked)
     setText(line.children[1], steps)

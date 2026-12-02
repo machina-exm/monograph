@@ -23,10 +23,9 @@
 // and the corner row (sidebar toggle, mark, "Hermes") must never overlap, at
 // any sidebar width and zoom, and the unread badge on the toggle is gray.
 import fs from 'node:fs'
-import { createRequire } from 'node:module'
 import path from 'node:path'
 
-import { EVIDENCE, HERMES_REPO, MODE, ON_SCREEN_VIEWPORT, check, hasModule, hotReload, results, setWindow, sleep, state, stubPlugin, turnDone, type, waitForAppReady } from '../harness.mjs'
+import { EVIDENCE, MODE, ON_SCREEN_VIEWPORT, check, hasModule, hermesRequire, hotReload, results, setWindow, sleep, state, stubPlugin, turnDone, type, waitForAppReady } from '../harness.mjs'
 import { startModel } from './stress.mjs'
 
 export const limitS = 900
@@ -68,7 +67,7 @@ export const checks = [
 // ── Reference set and comparison ────────────────────────────────────────────
 const RECORD = process.env.MG_PIXELS === 'record'
 const REF = path.join(path.dirname(EVIDENCE), 'pixels-ref', MODE)
-const { PNG } = createRequire(path.join(HERMES_REPO, 'package.json'))('pngjs')
+const { PNG } = hermesRequire('pngjs')
 
 fs.mkdirSync(REF, { recursive: true })
 

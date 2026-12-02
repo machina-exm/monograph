@@ -29,8 +29,10 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import vm from 'node:vm'
+
+import { resolveFromHermes } from './resolve.mjs'
 
 const rig = path.dirname(fileURLToPath(import.meta.url))
 const repo = path.dirname(rig)
@@ -321,7 +323,8 @@ if (args.has('--all') || repeat) {
 }
 
 const desktop = path.join(hermesRepo, 'apps', 'desktop')
-const playwright = path.join(hermesRepo, 'node_modules', '@playwright', 'test', 'cli.js')
+const playwright =
+  resolveFromHermes(hermesRepo, '@playwright/test/cli.js') ?? path.join(hermesRepo, 'node_modules', '@playwright', 'test', 'cli.js')
 
 for (const file of [
   path.join(desktop, 'dist', 'electron-main.mjs'),
@@ -400,7 +403,12 @@ delete env.CI
 
 const log = fs.createWriteStream(path.join(evidence, 'playwright.log'))
 
-const runner = spawn(process.execPath, [playwright, 'test', '--config', path.join(rig, 'playwright.config.mjs')], {
+// --import rather than NODE_OPTIONS: the option must reach Playwright and the
+// workers it forks (they inherit execArgv), not the Electron app and the
+// backend the run starts, which inherit the environment.
+const loader = pathToFileURL(path.join(rig, 'pnpm-loader.mjs')).href
+
+const runner = spawn(process.execPath, ['--import', loader, playwright, 'test', '--config', path.join(rig, 'playwright.config.mjs')], {
   cwd: rig,
   env,
   stdio: ['ignore', 'pipe', 'pipe']

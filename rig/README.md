@@ -42,7 +42,8 @@ to keep out of git.
 ## Needs
 
 Nothing of its own. Playwright and Electron come from the Hermes checkout's
-`node_modules`, the app is the checkout's existing `apps/desktop/dist`, and the
+`node_modules` (hoisted, or a pnpm install where they sit under
+`apps/desktop/node_modules` and the store: `rig/resolve.mjs`), the app is the checkout's existing `apps/desktop/dist`, and the
 backend runs on the Python environment the installed Hermes already built. The
 rig never builds or installs any of these. If one is missing it stops and says
 which.

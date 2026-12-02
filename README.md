@@ -138,7 +138,8 @@ Monograph's own rows sit at the top of the surfaces menu, above Hermes':
 - **Home** (letter h, `src/modules/30-home.js`): what an empty session shows.
   The greeting with your name and picture above the message box; below it
   quick actions (a click fills the box and does not send), pinned sessions
-  and recent sessions. Greeting, chips, labels and row titles share the
+  and recent sessions (conversations only: routine, one-shot and worker runs
+  are left out, as in Hermes' sidebar). Greeting, chips, labels and row titles share the
   message box's left edge. Pinning here pins in Hermes' sidebar and the
   reverse. Keyboard: Tab reaches everything, Up and Down move through the
   rows, Home and End jump, Left and Right move through the chips. It arrives
@@ -297,7 +298,7 @@ it lists each missing hook and the file that uses it. Exit 2: no source to
 check against (an app installed without the source). `install.sh` runs it
 every time.
 
-Monograph was last checked against Hermes commit `2bd378ed1b` (5 November
+Monograph was last checked against Hermes commit `caafe5389a` (19 November
 2026); `selectors.lock.json` records it. On a different Hermes the doctor says
 what no longer matches.
 

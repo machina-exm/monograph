@@ -183,7 +183,7 @@ const measure = () =>
 const setWindow = async (width, zoom) => {
   await state.app.evaluate(
     ({ BrowserWindow }, { width, zoom }) => {
-      const win = BrowserWindow.getAllWindows()[0]
+      const win = globalThis.__mgRigWindow()
 
       win.webContents.setZoomFactor(zoom)
       win.setSize(width, 800)
@@ -211,7 +211,7 @@ const centreOf = async locator => {
 // device pixels, which at a page zoom other than 1 is only part of the window.
 const shotWindow = async (entry, name) => {
   const png = await state.app.evaluate(async ({ BrowserWindow }) =>
-    (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString('base64')
+    (await globalThis.__mgRigWindow().webContents.capturePage()).toPNG().toString('base64')
   )
   const file = path.join(EVIDENCE, 'shots', `${name}.png`)
 

@@ -21,6 +21,47 @@ const focusedProfile = () => String(host.state.focusedSessionProfile?.get?.() ||
 const say = (message, kind = 'success') => { try { host.notify({ kind, message }) } catch {} }
 const errMsg = e => String(e?.message || e || 'failed')
 
+// ---- the bot on screen ----
+// In Bot Mode the roster's selection names the bot the user opened. A bot's
+// chat can be a session stored under another profile (a routine run by the
+// default profile wrote Work's chat), so focusedSessionProfile alone named the
+// wrong bot: Work's chat showed no tag, and its panel showed and edited the
+// default bot's settings. Outside Bot Mode, or in a tab other than the main
+// chat, the focused session's profile is the answer.
+const BB_SELECTED_KEY = 'hermes.plugin.hermes-bots.selected-roster-bot-v1'
+function botsTabOn() {
+  const t = [...document.querySelectorAll('[data-tree-tab]')].find(x => x.getAttribute('aria-label') === 'Bots')
+  return t?.getAttribute('aria-selected') === 'true'
+}
+function rosterPick() {
+  try {
+    const m = /^local::(.+)$/.exec(String(JSON.parse(localStorage.getItem(BB_SELECTED_KEY) || 'null') || ''))
+    return m && document.querySelector(`[data-roster-key="local::${globalThis.CSS.escape(m[1])}"]`) ? m[1] : null
+  } catch { return null }
+}
+function visibleThread() {
+  const shown = [...document.querySelectorAll('[data-slot="thread"]')].filter(t =>
+    t.offsetParent && !t.closest('[inert], [aria-hidden="true"]:not([data-aria-hidden])') && getComputedStyle(t).visibility !== 'hidden')
+  return shown.find(t => t.contains(document.activeElement))
+    || shown.find(t => !t.closest('[data-chat-surface]')?.hasAttribute('data-chat-unfocused'))
+    || shown[0] || null
+}
+function botOnScreen() {
+  const focused = String(host.state.focusedSessionProfile?.get?.() || 'default').trim() || 'default'
+  if (!botsTabOn()) return focused
+  const target = visibleThread()?.closest('[data-chat-surface]')?.getAttribute('data-composer-target') || 'main'
+  return (target === 'main' && rosterPick()) || focused
+}
+// Re-read on focus changes and twice a second: the roster's pick lives in
+// localStorage and sends no event this plugin can hear.
+function useBotOnScreen() {
+  const focused = useValue(host.state.focusedSessionProfile)
+  const [bot, setBot] = useState(() => botOnScreen())
+  useEffect(() => { setBot(botOnScreen()) }, [focused])
+  useEffect(() => { const t = setInterval(() => setBot(botOnScreen()), 500); return () => clearInterval(t) }, [])
+  return bot
+}
+
 // ---------- tiny layout helpers ----------
 const Section = ({ title, right, children }) => jsxs('section', {
   className: 'bp-sec',
@@ -229,7 +270,7 @@ function CapabilitySections({ profile, desc, refetch }) {
 
 // ---------- pane ----------
 function BotPanel() {
-  const profile = String(useValue(host.state.focusedSessionProfile) || 'default').trim() || 'default'
+  const profile = useBotOnScreen()
   const meta = useQuery({
     queryKey: [ID, 'profiles'],
     queryFn: () => req('profiles.list', { include_sessions: false }),
@@ -241,10 +282,12 @@ function BotPanel() {
     staleTime: 15000
   })
   const prow = (meta.data?.profiles || []).find(p => p.name === profile)
-  const title = prow?.ui_meta?.['hermes-bots']?.title || prow?.display_name || (profile === 'default' ? 'Hermes' : profile)
+  // No title of its own: the capitalised id, as Hermes' roster lists the bot.
+  const title = prow?.ui_meta?.['hermes-bots']?.title || prow?.display_name
+    || (profile === 'default' ? 'Hermes' : profile.replace(/(^|[-_\s]+)([a-z])/g, (m, gap, ch) => (gap ? ' ' : '') + ch.toUpperCase()))
   const refetch = () => desc.refetch()
   return jsxs('div', {
-    className: 'bp-root',
+    className: 'bp-root', 'data-bot': profile,
     children: [
       jsx('style', { children: CSS }),
       jsxs('div', { className: 'bp-head', children: [
@@ -347,7 +390,10 @@ export default {
             id: PANE,
             area: 'panes',
             title: 'Bot',
-            data: { placement: 'right', width: '320px' },
+            // maxWidth: an uncapped fixed pane absorbs the leftover of a row whose
+            // other tracks are fixed (a folded terminal under the chat makes the
+            // chat column one), and the panel then covers the whole window.
+            data: { placement: 'right', width: '320px', maxWidth: '30rem' },
             render: () => jsx(BotPanel, {})
           })
         }

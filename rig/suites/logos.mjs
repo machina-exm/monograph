@@ -56,7 +56,7 @@ const TURNS = {
     { name: 'web_search', args: { query: 'mg logos web' }, want: { family: 'search' }, find: 'mglogosweb' },
     { name: 'memory', args: { action: 'read', target: 'memory' }, want: { family: 'memory' }, find: 'memory' },
     { name: 'skills_list', args: {}, want: { family: 'skills' }, find: 'skill' },
-    { name: 'session_search', args: { query: 'mg logos recall' }, want: { family: 'memory' }, find: 'sessionsearch', historyOnly: true },
+    { name: 'session_search', args: { query: 'mg logos recall' }, want: { family: 'memory' }, find: 'mglogosrecall', historyOnly: true },
     { name: 'vision_analyze', args: { image_url: 'mg-logos.png', question: 'what' }, want: { family: 'vision' }, find: 'analyzedimage' },
     { name: 'browser_navigate', args: { url: 'https://example.com/mg-logos' }, want: { family: 'browser' }, find: 'examplecommglogos', historyOnly: true, with: { name: 'terminal', args: { command: 'echo paired' } } },
     { name: 'mg_rig_unknown_tool', args: {}, want: { family: 'tools' }, find: 'mgrigunknowntool', historyOnly: true, with: { name: 'terminal', args: { command: 'echo paired' } } },
@@ -791,7 +791,10 @@ export async function run() {
     entry.evidence.arrivalsSeenClearing = cleared.length
     must(cleared.length >= 4, `only ${cleared.length} arrivals were seen to end`)
     must(kept.every(item => !item.stillMarked), 'data-mg-svc-in was left on a row after its arrival')
-    must(cleared.every(item => item.clearedAfter >= 200), 'an arrival mark went before the arrival could finish (--mg-dur-2)')
+    // The mark goes on the animation's own end. The rig's clock starts when
+    // its observer sees the mark, a moment after the animation began, so an
+    // arrival that ran in full reads a millisecond or two under 200.
+    must(cleared.every(item => item.clearedAfter >= 190), 'an arrival mark went before the arrival could finish (--mg-dur-2)')
     must(cleared.every(item => item.animationAfter === 'none'), 'the logo still animates after its arrival')
 
     // Fold the work again and open it, and change an unrelated root attribute:

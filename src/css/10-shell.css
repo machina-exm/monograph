@@ -38,6 +38,16 @@
   --dt-input-inset: none !important;
 }
 :root body { background: var(--mg-surface) !important; }
+/* With Hermes' Glass setting on, raised content (overlay cards such as
+   Settings, the inline edit box) declares its own surface tokens at 94% and
+   leans on the backdrop blur for the rest (styles.css, [data-glass-raised]).
+   A token declared on the element beats the one inherited from :root, and
+   Monograph has no blur: the page under Settings showed through it. */
+:root [data-glass-raised] {
+  --ui-chat-surface-background: var(--mg-surface) !important;
+  --ui-sidebar-surface-background: var(--mg-surface) !important;
+  --ui-editor-surface-background: var(--mg-surface) !important;
+}
 
 /* Hide bottom status bar footer */
 [data-slot="statusbar"] { display: none !important; }

@@ -8,10 +8,9 @@
 // comes from Monograph's stylesheet (#mg-css): an animation or transition is
 // ours when switching #mg-css off changes it.
 import fs from 'node:fs'
-import { createRequire } from 'node:module'
 import path from 'node:path'
 
-import { EVIDENCE, HERMES_REPO, RUNNING, VIEWPORT, check, hasModule, results, scriptedModel, setMotion, setWindow, shot, sleep, state, type } from '../harness.mjs'
+import { EVIDENCE, RUNNING, VIEWPORT, check, hasModule, hermesRequire, results, scriptedModel, setMotion, setWindow, shot, sleep, state, type } from '../harness.mjs'
 import { startModel } from './stress.mjs'
 
 export const checks = [
@@ -884,7 +883,7 @@ export async function run() {
   // fails the check, with the element under it and which of its colours has
   // chroma. The shots double as the visual review set (item 5 of the brief).
   await checkIf('y7', async (entry, must) => {
-    const { PNG } = createRequire(path.join(HERMES_REPO, 'package.json'))('pngjs')
+    const { PNG } = hermesRequire('pngjs')
     const GRAY_SLACK = 12
     // Bot faces, model logos (menu rows, home), service logos (tool rows,
     // agent panel), and images, which are content (avatars, pictures).

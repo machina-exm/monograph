@@ -107,17 +107,71 @@ async function loadMeta() {
     }
   } catch {}
 }
+// ---- the bot on screen ----
+// In Bot Mode the roster's selection names the bot the user opened. A bot's
+// chat can be a session stored under another profile (a routine run by the
+// default profile wrote Work's chat), so focusedSessionProfile alone named the
+// wrong bot: Work's chat showed no tag, and its panel showed and edited the
+// default bot's settings. Outside Bot Mode, or in a tab other than the main
+// chat, the focused session's profile is the answer.
+const BB_SELECTED_KEY = 'hermes.plugin.hermes-bots.selected-roster-bot-v1'
+function botsTabOn() {
+  const t = [...document.querySelectorAll('[data-tree-tab]')].find(x => x.getAttribute('aria-label') === 'Bots')
+  return t?.getAttribute('aria-selected') === 'true'
+}
+function rosterPick() {
+  try {
+    const m = /^local::(.+)$/.exec(String(JSON.parse(localStorage.getItem(BB_SELECTED_KEY) || 'null') || ''))
+    return m && document.querySelector(`[data-roster-key="local::${globalThis.CSS.escape(m[1])}"]`) ? m[1] : null
+  } catch { return null }
+}
+function visibleThread() {
+  const shown = [...document.querySelectorAll('[data-slot="thread"]')].filter(t =>
+    t.offsetParent && !t.closest('[inert], [aria-hidden="true"]:not([data-aria-hidden])') && getComputedStyle(t).visibility !== 'hidden')
+  return shown.find(t => t.contains(document.activeElement))
+    || shown.find(t => !t.closest('[data-chat-surface]')?.hasAttribute('data-chat-unfocused'))
+    || shown[0] || null
+}
+function botOnScreen() {
+  const focused = String(host.state.focusedSessionProfile?.get?.() || 'default').trim() || 'default'
+  if (!botsTabOn()) return focused
+  const target = visibleThread()?.closest('[data-chat-surface]')?.getAttribute('data-composer-target') || 'main'
+  return (target === 'main' && rosterPick()) || focused
+}
+
 let pillAv = null
+// The thread on screen. Hermes keeps the threads of the other open tabs in the
+// page, laid out but hidden (inert, visibility: hidden), so "has an
+// offsetParent" also matched those and the pill landed in a tab nobody sees.
+// With tiles side by side, the focused one wins.
+function shownThread() {
+  const shown = [...document.querySelectorAll('[data-slot="thread"]')].filter(t =>
+    t.offsetParent && !t.closest('[inert], [aria-hidden="true"]:not([data-aria-hidden])') && getComputedStyle(t).visibility !== 'hidden')
+  return shown.find(t => t.contains(document.activeElement))
+    || shown.find(t => !t.closest('[data-chat-surface]')?.hasAttribute('data-chat-unfocused'))
+    || shown[0] || null
+}
+// A bot's name as the roster row shows it. A profile with no title of its own
+// is listed by Hermes under its capitalised id ("research" -> "Research"); the
+// pill read the raw id.
+function botName(profile, title) {
+  if (title && title !== profile) return title
+  const row = [...document.querySelectorAll('[data-roster-key]')].find(r => r.getAttribute('data-roster-key').endsWith('::' + profile))
+  const shown = row?.querySelector('.truncate.font-medium')?.textContent?.trim()
+  return shown || profile.replace(/(^|[-_\s]+)([a-z])/g, (m, gap, ch) => (gap ? ' ' : '') + ch.toUpperCase())
+}
 function renderPill() {
-  const profile = host.state.focusedSessionProfile?.get?.() || null
-  const thread = [...document.querySelectorAll('[data-slot="thread"]')].find(t => t.offsetParent)
+  const profile = botOnScreen()
+  const thread = shownThread()
   let pill = document.getElementById('bb-pill')
-  const isBot = profile && profile !== 'default'
+  // The default profile is a bot too, in Bot Mode (the roster's top row); in
+  // Sessions it is plain Hermes and gets no tag.
+  const isBot = profile && (profile !== 'default' || botsTabOn())
   if (!isBot || !thread) { pill?.remove(); pillAv = null; return }
   loadMeta()
   const k = { ...(known.get(profile) || {}), ...(profile === 'default' ? PRIMARY : {}) }
-  const title = k.title || profile
-  if (!pill || pill.parentElement !== thread) {
+  const title = botName(profile, k.title)
+  if (!pill || pill.parentElement !== thread || pill.dataset.bot !== profile) {
     pill?.remove()
     pill = document.createElement('div'); pill.id = 'bb-pill'
     // click → bot-panel plugin toggles the right-sidebar bot inspector
@@ -126,6 +180,7 @@ function renderPill() {
     let pd = 0
     pill.addEventListener('pointerdown', e => { if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); pd = Date.now(); window.dispatchEvent(new CustomEvent('bb:toggle-bot-panel')) })
     pill.addEventListener('click', e => { e.stopPropagation(); if (Date.now() - pd > 600) window.dispatchEvent(new CustomEvent('bb:toggle-bot-panel')) })
+    pill.dataset.bot = profile
     const ic = document.createElement('span'); ic.className = 'bb-pill-ic'
     const tx = document.createElement('span'); tx.className = 'bb-pill-tx'
     pill.append(ic, tx); thread.appendChild(pill)

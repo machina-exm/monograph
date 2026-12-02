@@ -1866,7 +1866,12 @@ MODULES.push({
         // Uncloseable: Hermes' closeTreePane switches a plugin with a single
         // pane OFF when that pane's tab is closed (store.ts). The pane closes
         // from its own button and the surfaces row instead.
-        data: { placement: 'right', uncloseable: true, width: '340px' },
+        // maxWidth: in a row whose tracks are all fixed, Hermes hands the
+        // leftover to the last track without a cap (track-model.ts,
+        // allFixedAbsorberIndex), and a column that holds a minimized zone
+        // (a folded terminal under the chat) counts as fixed. Without a cap
+        // this pane took the whole window and the chat was left 28 px.
+        data: { maxWidth: '30rem', placement: 'right', uncloseable: true, width: '340px' },
         id: PANE,
         render: () => jsx(AgentPane, { close: () => setOpen(false) }),
         title: 'Agent'
