@@ -6,7 +6,7 @@
  */
 import {
   Button, host, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-  Switch, Textarea, useQuery, useQueryClient, useValue
+  KEYBINDS_AREA, PALETTE_AREA, Switch, Textarea, useQuery, useQueryClient, useValue
 } from '@hermes/plugin-sdk'
 import { useEffect, useState } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
@@ -14,6 +14,7 @@ import { jsx, jsxs } from 'react/jsx-runtime'
 const ID = 'bot-panel'
 const PANE = 'pane'
 const PANE_ID = `${ID}:${PANE}`
+const OPEN_KEY = 'hermes.plugin.bot-panel.open-v1'
 const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 
 const req = (method, params = {}, ms = 20000) => host.request(method, params, ms)
@@ -375,14 +376,21 @@ export default {
       const btn = vis('button[aria-label="New session tab"]') || vis('button[aria-label="New session"]')
       if (btn) press(btn)
     }
-    // The panel is open only when the user asked for it (pill click). Closing
-    // unregisters the pane: no right-sidebar toggle (that's ⌘J = file browser)
-    // and no side un-collapse (that restores every dismissed right pane).
+    // The panel is open only when the user asked for it (pill click or the
+    // shortcut), and that answer is kept: it used to live in memory, so a plugin
+    // reload, an app restart or a visit to Sessions closed the panel on them.
+    // Closing unregisters the pane: no right-sidebar toggle (that's ⌘J = file
+    // browser) and no side un-collapse (that restores every dismissed right pane).
     let open = false
+    try { open = localStorage.getItem(OPEN_KEY) === '1' } catch {}
+    const keep = () => { try { localStorage.setItem(OPEN_KEY, open ? '1' : '0') } catch {} }
+    const later = ctx.setTimeout || setTimeout
+    // Only force a reveal if adoption alone didn't put it on screen.
+    const reveal = () => later(() => { if (!disposed && open && unregister && !paneVis()) host.revealPane?.(PANE_ID) }, 80)
     const sync = () => {
       if (disposed) return
       const bots = inBotMode()
-      if (wasBots === true && !bots) { open = false; ctx.setTimeout ? ctx.setTimeout(leaveBots, 120) : setTimeout(leaveBots, 120) }
+      if (wasBots === true && !bots) later(leaveBots, 120)
       wasBots = bots
       if (bots && open) {
         if (!unregister) {
@@ -393,9 +401,13 @@ export default {
             // maxWidth: an uncapped fixed pane absorbs the leftover of a row whose
             // other tracks are fixed (a folded terminal under the chat makes the
             // chat column one), and the panel then covers the whole window.
-            data: { placement: 'right', width: '320px', maxWidth: '30rem' },
+            // uncloseable: the shell's own Close on a plugin's only pane turns the
+            // whole plugin off, and the tag in the chat then did nothing. The
+            // panel closes with its own × (and the tag, and the shortcut).
+            data: { placement: 'right', width: '320px', maxWidth: '30rem', uncloseable: true },
             render: () => jsx(BotPanel, {})
           })
+          reveal()
         }
       } else if (unregister) {
         try { unregister() } catch {}
@@ -419,14 +431,15 @@ export default {
       // registered but not on screen (e.g. column collapsed) → treat as closed
       if (open && unregister && !paneVis()) open = false
       open = !open
+      keep()
       sync()
       if (!open) return
       if (typeof host.undismissPane === 'function') host.undismissPane(PANE_ID)
-      // Only force a reveal if adoption alone didn't put it on screen.
-      const later = ctx.setTimeout || setTimeout
-      later(() => { if (open && !paneVis()) host.revealPane?.(PANE_ID) }, 80)
+      reveal()
     }
     window.addEventListener('bb:toggle-bot-panel', toggle)
     ctx.onDispose(() => window.removeEventListener('bb:toggle-bot-panel', toggle))
+    if (KEYBINDS_AREA) ctx.register({ id: 'kb-toggle', area: KEYBINDS_AREA, data: { id: 'bot-panel.toggle', label: 'Show or hide the bot panel', category: 'view', defaults: ['mod+alt+b'], run: toggle } })
+    if (PALETTE_AREA) ctx.register({ id: 'palette-toggle', area: PALETTE_AREA, data: { id: 'bot-panel.toggle', label: 'Bots: Show or hide the bot panel', keywords: ['bot', 'panel', 'settings', 'inspector'], run: toggle } })
   }
 }

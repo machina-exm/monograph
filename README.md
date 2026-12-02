@@ -40,6 +40,11 @@ skin on and hides tool calls. Restart Hermes once afterwards so the Python
 plugins load. Plain `./install.sh` installs Monograph alone and changes no
 settings; then turn the colours on with `hermes config set display.skin monograph`.
 
+With the bot plugins installed, the roster works from the keyboard: ⌘⌥↓ and
+⌘⌥↑ open the next and the previous bot, ⌃⌥1…⌃⌥9 open a bot by its place in the
+roster, and ⌘⌥B shows or hides the bot panel (so does the name tag in a bot's
+chat). All of them can be rebound in Hermes' Keyboard Shortcuts panel (⌘/).
+
 `install.sh` builds a release of the plugin from the sources (in a temporary
 folder; your checkout is not touched), then copies:
 

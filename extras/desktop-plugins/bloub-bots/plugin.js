@@ -4,7 +4,7 @@
  * Also: bot-chat name pill, no wordmark on empty bot chats, and a mascot button
  * in the sidebar footer that switches Sessions <-> Bots.
  */
-import { host } from '@hermes/plugin-sdk'
+import { host, KEYBINDS_AREA, PALETTE_AREA } from '@hermes/plugin-sdk'
 
 // ---- bundled bloub engine (MIT © Jérémy Perret) ----
 const __bloub = (() => {
@@ -181,8 +181,8 @@ function renderPill() {
     pill.setAttribute('role', 'button'); pill.title = 'Bot settings'
     pill.style.pointerEvents = 'auto'; pill.style.cursor = 'pointer'
     let pd = 0
-    pill.addEventListener('pointerdown', e => { if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); pd = Date.now(); window.dispatchEvent(new CustomEvent('bb:toggle-bot-panel')) })
-    pill.addEventListener('click', e => { e.stopPropagation(); if (Date.now() - pd > 600) window.dispatchEvent(new CustomEvent('bb:toggle-bot-panel')) })
+    pill.addEventListener('pointerdown', e => { if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); pd = Date.now(); togglePanel() })
+    pill.addEventListener('click', e => { e.stopPropagation(); if (Date.now() - pd > 600) togglePanel() })
     pill.dataset.bot = profile
     const ic = document.createElement('span'); ic.className = 'bb-pill-ic'
     const tx = document.createElement('span'); tx.className = 'bb-pill-tx'
@@ -192,6 +192,23 @@ function renderPill() {
   pill.querySelector('.bb-pill-tx').textContent = title
   const busy = host.state.busy?.get?.()
   pillAv?.set({ shape: k.shape || 'circle', color: k.color || '#f2f2f2', mode: busy ? 'work' : 'idle' })
+}
+
+// The tag opens the bot panel, which is its own plugin. When that plugin is
+// turned off (Capabilities → Plugins, or the shell's Close on its pane) the tag
+// would do nothing, so say why and offer the way back.
+function togglePanel() {
+  if (host.pluginDecisions?.get?.()?.['bot-panel'] === false) {
+    try {
+      host.notify({
+        id: 'bb-panel-off', kind: 'info', title: 'The bot panel is turned off',
+        message: 'Turn on "Bot Panel" in Capabilities → Plugins to bring it back.',
+        action: { label: 'Open Plugins', onClick: () => host.navigate?.('/capabilities?tab=plugins') }
+      })
+    } catch {}
+    return
+  }
+  window.dispatchEvent(new CustomEvent('bb:toggle-bot-panel'))
 }
 
 // ---- sidebar mascot: Sessions <-> Bots ----
@@ -399,6 +416,44 @@ function renderHero() {
   __set(add?.parentElement?.parentElement, 'data-bb-roster-head')
 }
 
+// ---- keyboard: move between bots without the mouse ----
+// The roster's rows in the order they are drawn. The primary bot's own row is
+// hidden behind the hero at the top, so it counts as the first one.
+function rosterRows() {
+  return [...document.querySelectorAll('[data-roster-key]')].filter(r =>
+    r.isConnected && !r.closest('[inert], [aria-hidden="true"]') && (r.offsetParent || r.hasAttribute('data-bb-hero-src')))
+}
+function currentRow(rows) {
+  const active = rows.find(r => r.className.includes('row-active'))
+  if (active) return rows.indexOf(active)
+  try {
+    const key = JSON.parse(localStorage.getItem(BB_SELECTED_KEY) || 'null')
+    return rows.findIndex(r => r.getAttribute('data-roster-key') === key)
+  } catch { return -1 }
+}
+function openRow(row) {
+  if (!row) return
+  row.click()
+  row.scrollIntoView?.({ block: 'nearest' })
+}
+function stepBot(by) {
+  const rows = rosterRows()
+  if (!rows.length) return
+  const at = currentRow(rows)
+  openRow(rows[at < 0 ? (by > 0 ? 0 : rows.length - 1) : (at + by + rows.length) % rows.length])
+}
+const BOT_SLOTS = 9
+function botKeys() {
+  const keys = [
+    { id: 'bloub-bots.next', label: 'Next bot', defaults: ['mod+alt+down'], run: () => stepBot(1) },
+    { id: 'bloub-bots.prev', label: 'Previous bot', defaults: ['mod+alt+up'], run: () => stepBot(-1) }
+  ]
+  for (let n = 1; n <= BOT_SLOTS; n++) {
+    keys.push({ id: `bloub-bots.slot.${n}`, label: `Go to bot ${n}`, defaults: [`ctrl+alt+${n}`], run: () => openRow(rosterRows()[n - 1]) })
+  }
+  return keys
+}
+
 export default {
   id: 'bloub-bots',
   name: 'Bloub Bots',
@@ -412,6 +467,11 @@ export default {
     mo.observe(document.body, { childList: true, subtree: true })
     const iv = setInterval(() => { if (document.hidden) return; sync(); renderPill(); placeCollapse(); renderHero() }, 1500)
     run()
+    if (KEYBINDS_AREA && typeof ctx.register === 'function') {
+      const keys = botKeys()
+      for (const k of keys) ctx.register({ id: `kb-${k.id}`, area: KEYBINDS_AREA, data: { ...k, category: 'profiles' } })
+      if (PALETTE_AREA) for (const k of keys.slice(0, 2)) ctx.register({ id: `palette-${k.id}`, area: PALETTE_AREA, data: { id: k.id, label: `Bots: ${k.label}`, keywords: ['bot', 'switch', 'roster'], run: k.run } })
+    }
     ctx.onDispose(() => {
       mo.disconnect(); clearInterval(iv)
       for (const svg of live) { const r = faces.get(svg); r?.av.destroy(); r?.wrap.remove(); if (r?.target) r.target.style.display = '' }
