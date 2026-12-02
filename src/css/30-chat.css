@@ -3,7 +3,8 @@
 
 /* Reading measure. Thread and composer share one centred column instead of
    running the full width of the pane. */
-:root { --composer-width: 48rem !important; }
+/* Not in the HUD window: it is a full-width bar over a band, sized by Hermes. */
+:root:not([data-hud-window]) { --composer-width: 48rem !important; }
 
 /* ── User turn ── */
 [data-role="user"] { align-items: flex-end !important; --dt-user-bubble: var(--mg-raised-2); }

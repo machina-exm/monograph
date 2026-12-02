@@ -166,7 +166,10 @@ function renderPill() {
   let pill = document.getElementById('bb-pill')
   // The default profile is a bot too, in Bot Mode (the roster's top row); in
   // Sessions it is plain Hermes and gets no tag.
-  const isBot = profile && (profile !== 'default' || botsTabOn())
+  // Not in the HUD window (?win=hud): its transcript is a short band under a
+  // floating message box, and the tag sat on the reply.
+  const hud = new URLSearchParams(location.search).get('win') === 'hud'
+  const isBot = !hud && profile && (profile !== 'default' || botsTabOn())
   if (!isBot || !thread) { pill?.remove(); pillAv = null; return }
   loadMeta()
   const k = { ...(known.get(profile) || {}), ...(profile === 'default' ? PRIMARY : {}) }

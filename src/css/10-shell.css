@@ -38,6 +38,16 @@
   --dt-input-inset: none !important;
 }
 :root body { background: var(--mg-surface) !important; }
+/* HUD mode is a second, transparent window: a floating message box with the
+   reply on a smoked band, the desktop showing through everywhere else. Hermes
+   clears the page there (hud-shell.tsx, data-hud-window on <html>); the opaque
+   field above outranked it and the HUD became a dark slab over the screen. */
+:root[data-hud-window], :root[data-hud-window] body, :root[data-hud-window] #root { background: transparent !important; }
+:root[data-hud-window] [data-hud-shell] {
+  --ui-chat-surface-background: transparent !important;
+  --ui-sidebar-surface-background: transparent !important;
+  --ui-editor-surface-background: transparent !important;
+}
 /* With Hermes' Glass setting on, raised content (overlay cards such as
    Settings, the inline edit box) declares its own surface tokens at 94% and
    leans on the backdrop blur for the rest (styles.css, [data-glass-raised]).

@@ -28,7 +28,9 @@
 /* The box is exactly the message column: its left edge is where replies start,
    its right edge is where your own messages end. (48px column padding, less
    the 10px grab margin Hermes keeps around the composer.) */
-[data-slot="composer-dock"]:not([data-popped-out]) {
+/* (None of the box's sizing applies to the HUD window: its message box is a
+   full-width one-line bar Hermes lays out itself, hud-shell.tsx.) */
+:root:not([data-hud-window]) [data-slot="composer-dock"]:not([data-popped-out]) {
   width: calc(min(var(--composer-width), 100%) - 38px - var(--message-text-indent, 0px)) !important;
   margin-left: calc(var(--message-text-indent, 0px) / 2);
   padding-bottom: 16px !important;
@@ -37,13 +39,13 @@
 [data-slot="aui_thread-viewport"] { scrollbar-gutter: stable both-edges; }
 
 /* The thread scrolls behind the composer, never under its bottom edge */
-[data-slot="composer-dock"]:not([data-popped-out])::after {
+:root:not([data-hud-window]) [data-slot="composer-dock"]:not([data-popped-out])::after {
   content: ""; position: absolute; z-index: -1; inset: 50% -1.5rem 0;
   background: var(--mg-surface); pointer-events: none;
 }
 
 /* Two layers: input on top, menu and controls below */
-[data-slot="composer-fade"] > div:is([class*="menu_input_controls"], [class*="input_input"]) {
+:root:not([data-hud-window]) [data-slot="composer-fade"] > div:is([class*="menu_input_controls"], [class*="input_input"]) {
   grid-template-columns: auto minmax(0, 1fr) !important;
   grid-template-areas: "input input" "menu controls" !important;
   align-items: center !important;
